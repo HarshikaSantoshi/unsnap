@@ -25,8 +25,15 @@ export default async function handler(req, res) {
     const shots = validShots([shot], 1);
     if (!shots) return send(res, 400, { error: "Send “text” (from Extract Text from Image) or one screenshot as base64 in “image”." });
     if (typeof body.text === "string" && !body.text.trim()) return send(res, 200, { line: "", count: 0, delete: false, deleteText: "no", note: "No text found; kept the screenshot." });
-    if (!(await allowHourly("shortcut", clientIp(req), 150))) return send(res, 429, { error: "Too many this hour." });
-    if (!(await allowToday("shots", Math.ceil(Number(process.env.SCREENSHOTS_PER_DAY || 1500) / 6)))) return send(res, 429, { error: "Today's free reading is used up." });
+    // Your own key (OWNER_KEY on Vercel, "key" in the Shortcut) gets big limits for
+    // clearing a backlog; everyone else shares the public limits.
+    const owner = Boolean(process.env.OWNER_KEY) && String(body.key ?? "") === process.env.OWNER_KEY;
+    if (owner) {
+      if (!(await allowToday("owner", Number(process.env.OWNER_PER_DAY || 5000)))) return send(res, 429, { error: "You've reached today's limit. Run it again tomorrow to continue." });
+    } else {
+      if (!(await allowHourly("shortcut", clientIp(req), 150))) return send(res, 429, { error: "Too many this hour. Try again in a while." });
+      if (!(await allowToday("shots", Math.ceil(Number(process.env.SCREENSHOTS_PER_DAY || 1500) / 6)))) return send(res, 429, { error: "Today's free reading is used up. Try again tomorrow." });
+    }
     const noteText = String(body.note ?? "").slice(0, 60_000);
     const lists = listsFromNote(noteText);
     const known = titlesFromNote(noteText).filter((t) => !lists.some((l) => l.endsWith(t)));
@@ -41,7 +48,8 @@ export default async function handler(req, res) {
     }
     const notes = [...groups].map(([name, lines]) => ({ name, lines: lines.join("\n") }));
     const summary = notes.length ? `Added ${notes.map((n) => `${n.lines.split("\n").length} to ${n.name}`).join(", ")}` : x.repeats ? "Nothing new: already in your notes" : "Nothing new";
-    const del = x.delete || x.nothing || x.sensitive;
+    // private screenshots are kept; used one-time codes are deleted
+    const del = x.sensitive ? x.throwaway : x.delete || x.nothing;
     // "deleteText" is "yes" or "no", which is easier to check in a Shortcut than a true/false value.
     return send(res, 200, { notes, count: items.length, repeats: x.repeats, summary, delete: del, deleteText: del ? "yes" : "no", sensitive: x.sensitive });
   } catch (e) {

@@ -214,7 +214,8 @@ function render() {
   $("#bar").style.width = `${total ? (finished / total) * 100 : 0}%`;
 
   const notes = keepers();
-  const deletable = done().filter((s) => s.delete || s.nothing || s.sensitive);
+  // private screenshots are kept; only used one-time codes join the delete list
+  const deletable = done().filter((s) => (s.sensitive ? s.throwaway : s.delete || s.nothing));
   const sensitive = done().filter((s) => s.sensitive);
   const repeats = done().reduce((n, s) => n + (s.repeats || 0), 0);
   $("#summary").replaceChildren(
@@ -302,7 +303,9 @@ function card(s, only) {
   if (s.sensitive) {
     const p = document.createElement("p");
     p.className = "note";
-    p.textContent = "Private info (a code, password or message). Nothing from it goes in your notes.";
+    p.textContent = s.throwaway
+      ? "A one-time code. It's useless once used, so it's on the delete list. Nothing from it goes in your notes."
+      : "Private info (a card, an ID, a message…). It stays in your Photos, and nothing from it goes in your notes.";
     body.append(p);
   } else if (!items.length) {
     const p = document.createElement("p");
@@ -366,16 +369,20 @@ function card(s, only) {
     t.textContent = text;
     tags.append(t);
   };
-  if (s.sensitive) tag("sens", "🔒 Private info: delete it");
+  if (s.sensitive) tag("sens", s.throwaway ? "🔒 One-time code: safe to delete" : "🔒 Private: kept in Photos");
   else if (s.nothing || s.delete) tag("del", "✓ Screenshot safe to delete");
   else tag("keep", "Keep the picture");
   if (s.repeats && items.length) tag("rep", `${s.repeats} already in your notes`);
-  if (!s.sensitive && !s.nothing) {
+  if (!s.nothing) {
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "tag-btn";
     toggle.textContent = s.delete ? "Keep the picture instead" : "Mark safe to delete";
-    toggle.addEventListener("click", () => ((s.delete = !s.delete), render()));
+    toggle.addEventListener("click", () => {
+      s.delete = !s.delete;
+      if (s.sensitive) s.throwaway = s.delete; // you decide for private ones too
+      render();
+    });
     tags.append(toggle);
   }
   body.append(tags);
