@@ -16,7 +16,7 @@ for (const name of [".env.local", ".env"]) {
 }
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".csv": "text/csv", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
+const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".csv": "text/csv", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 const port = Number(process.env.PORT || 3000);
 
 const server = http.createServer(async (req, res) => {

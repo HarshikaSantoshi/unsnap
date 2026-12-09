@@ -1,0 +1,13 @@
+{
+  "name": "Unsnap",
+  "short_name": "Unsnap",
+  "description": "Turn your screenshots into tidy notes, then delete them.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#c2462e",
+  "icons": [
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
