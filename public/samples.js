@@ -223,27 +223,7 @@ const SHOTS = [
     g.font = font(500, 20);
     g.fillText("Tuesday, December 8", 104, 140);
   },
-  // 9: a Wattpad reading list
-  (g) => {
-    g.fillStyle = "#ff6122";
-    g.fillRect(0, 50, W, 70);
-    g.fillStyle = "#fff";
-    g.font = font(800, 24);
-    g.fillText("Reading List: comfort reads", 24, 96);
-    [["The Bad Boy's Girl", "blairholden", "Completed · 42 parts · 98.1M reads"], ["Cupid's Match", "LaurenPalphreyman", "Completed · 35 parts · 37.4M reads"]].forEach(([t, a, m], i) => {
-      const y = 170 + i * 150;
-      g.fillStyle = ["#e9b0c0", "#a8c7e9"][i];
-      g.fillRect(24, y, 80, 120);
-      g.fillStyle = "#111";
-      g.font = font(700, 18);
-      g.fillText(t, 120, y + 28);
-      g.fillStyle = "#555";
-      g.font = font(400, 15);
-      g.fillText(`by ${a}`, 120, y + 54);
-      g.fillText(m, 120, y + 80);
-    });
-  },
-  // 10: interview tips
+  // 9: interview tips
   (g) => {
     g.fillStyle = "#eef6ff";
     g.fillRect(0, 50, W, 560);
@@ -254,7 +234,7 @@ const SHOTS = [
     wrap(g, "1. Send a thank-you note within 24 hours, and mention one specific thing you talked about.", 24, 220, 340, 25);
     wrap(g, "2. Always ask: what's the team's biggest challenge right now?", 24, 340, 340, 25);
   },
-  // 11: DSA patterns cheat sheet
+  // 10: DSA patterns cheat sheet
   (g) => {
     g.fillStyle = "#101418";
     g.fillRect(0, 50, W, H);
@@ -272,7 +252,7 @@ const SHOTS = [
       g.fillText(d, 44, y + 28);
     });
   },
-  // 12: job sites
+  // 11: job sites
   (g) => {
     g.fillStyle = "#111";
     g.font = font(800, 24);

@@ -26,16 +26,19 @@
       </header>
       <section class="hero" style="padding-top:2rem">
         <h1 style="max-width:20ch">One tap on your home screen. <em>Your screenshots never leave your phone.</em></h1>
-        <p class="lede">The Unsnap Shortcut reads your recent screenshots straight from Photos, using your iPhone's own text recognition (like Live Text). Only the text is sent to Unsnap, which pulls out every book, Wattpad story, course, show, tool and tip, and adds each to the right growing list in Notes (📚 Books, 🧠 DSA patterns, 💼 Job search…), skipping anything that's already there. Then it deletes the screenshots it fully captured, after iOS asks you to confirm.</p>
+        <p class="lede">The Unsnap Shortcut reads your screenshots straight from Photos, 300 at a time, using your iPhone's own text recognition (like Live Text). Only the text is sent to Unsnap, which pulls out every book, course, show, tool and tip, and adds each to the right growing list in Notes (📚 Books, 🧠 DSA patterns, 💼 Job search…), skipping anything that's already there. Then it deletes the screenshots it fully captured, after iOS asks you to confirm.</p>
       </section>
 
-      <p class="callout"><strong>Before you start:</strong> in Notes, make a folder called <strong>Unsnap</strong>. Unsnap keeps one growing note per list in it: fixed ones like 📚 Books, 📖 Wattpad and 🎓 Courses, plus topic lists it names for you, like 🧠 DSA patterns or 💼 Job search. It creates each note the first time it's needed, and reads them all so nothing is added twice and existing lists get reused.</p>
+      <p class="callout"><strong>Before you start:</strong> in Notes, make a folder called <strong>Unsnap</strong>. Unsnap keeps one growing note per list in it: fixed ones like 📚 Books, 🎓 Courses and 🎬 To watch, plus topic lists it names for you, like 🧠 DSA patterns or 💼 Job search. It creates each note the first time it's needed, and reads them all so nothing is added twice and existing lists get reused.</p>
 
       <h2>Build the Shortcut</h2>
-      <p class="fine" style="margin-bottom:1rem">Open the Shortcuts app → <strong>+</strong> → name it <strong>Unsnap</strong>. Add these actions in order (search for each name in the action list). It takes about ten minutes, once.</p>
+      <p class="fine" style="margin-bottom:1rem">Open the Shortcuts app → <strong>+</strong> → name it <strong>Unsnap</strong>. Add these actions in order (search for each name in the action list). It takes about fifteen minutes, once. Each run reads the next <strong>300</strong> screenshots, oldest first, and remembers where it stopped, so it works for a 9,000-screenshot backlog and for weekly upkeep alike.</p>
       <ol class="steps">
-        <li><strong>Find Photos</strong>: add the filters <em>Is a Screenshot</em> is true, and <em>Date Taken</em> is in the last <code>7 days</code>. Sort by <em>Date Taken</em>, <em>Latest First</em>; Limit <code>50</code>.</li>
-        <li><strong>Repeat with Each</strong> item in Photos. Everything up to step 9 goes <em>inside</em> this repeat.</li>
+        <li><strong>Text</strong>: your Unsnap key (only if you set <code>OWNER_KEY</code> on your own copy; otherwise leave it empty). Then <strong>Set Variable</strong> <code>Key</code>.</li>
+        <li><strong>Get File</strong> from the Shortcuts folder, path <code>unsnap-place.txt</code>, with <em>Error If Not Found</em> turned <strong>off</strong>.</li>
+        <li><strong>If</strong> File <em>has any value</em> → <strong>Get Dates from Input</strong>: File → <strong>Set Variable</strong> <code>Since</code>.<br /><strong>Otherwise</strong> → <strong>Date</strong>: <code>January 1, 2000</code> → <strong>Set Variable</strong> <code>Since</code>. <strong>End If</strong>.</li>
+        <li><strong>Find Photos</strong>: filters <em>Is a Screenshot</em> is true, and <em>Date Taken</em> is after <code>Since</code>. Sort by <em>Date Taken</em>, <em>Oldest First</em>. Limit <code>300</code> (use a smaller number for shorter runs).</li>
+        <li><strong>Repeat with Each</strong> item in Photos. Steps 6 to 10 go <em>inside</em> this repeat.</li>
         <li><strong>Extract Text from Image</strong>: Repeat Item. This runs on your phone; the picture isn't sent anywhere.</li>
         <li><strong>Find Notes</strong> where <em>Folder</em> is <code>Unsnap</code>. Then <strong>Get Details of Notes</strong>: <em>Body</em>. Then <strong>Combine Text</strong>: Body, with <em>New Lines</em>.</li>
         <li>
@@ -43,7 +46,7 @@
           <div class="copy-url"><code id="endpoint">https://YOUR-SITE/api/shortcut</code> <button class="btn ghost" id="copy-endpoint" type="button">Copy</button></div>
           <ul>
             <li>Method: <code>POST</code></li>
-            <li>Request Body: <code>JSON</code>, add two Text fields:<br /><code>text</code> = Text from Image, and <code>note</code> = Combined Text</li>
+            <li>Request Body: <code>JSON</code>, add three Text fields:<br /><code>text</code> = Text from Image, <code>note</code> = Combined Text, <code>key</code> = Key</li>
           </ul>
         </li>
         <li><strong>Get Dictionary Value</strong>: <code>notes</code> from Contents of URL. Then <strong>Repeat with Each</strong> item in Dictionary Value (a second repeat, inside the first). Inside it:
@@ -51,28 +54,42 @@
             <li><strong>Get Dictionary Value</strong> <code>name</code> from <em>Repeat Item 2</em> → <strong>Set Variable</strong> <code>Note name</code>.</li>
             <li><strong>Get Dictionary Value</strong> <code>lines</code> from <em>Repeat Item 2</em> → <strong>Set Variable</strong> <code>New lines</code>.</li>
             <li><strong>Find Notes</strong> where <em>Name</em> is <code>Note name</code> and <em>Folder</em> is <code>Unsnap</code>, Limit <code>1</code>.</li>
-            <li><strong>If</strong> Notes <em>has any value</em> → <strong>Append to Note</strong>: <code>New lines</code>, note: Notes.<br /><strong>Otherwise</strong> → <strong>Create Note</strong> in folder Unsnap with body: <code>Note name</code>, a new line, then <code>New lines</code> (the first line becomes the note's title). <strong>End If</strong>.</li>
+            <li><strong>If</strong> Notes <em>has any value</em> → <strong>Append to Note</strong>: <code>New lines</code>, note: Notes.<br /><strong>Otherwise</strong> → <strong>Create Note</strong> in folder Unsnap with body: <code>Note name</code>, a new line, then <code>New lines</code>. <strong>End If</strong>.</li>
           </ul>
           <strong>End Repeat</strong> (the inner one).</li>
-        <li><strong>Get Dictionary Value</strong>: <code>deleteText</code> from Contents of URL.</li>
-        <li><strong>If</strong> Dictionary Value <em>is</em> <code>yes</code> → <strong>Add to Variable</strong>: Repeat Item, variable name <code>To delete</code>. End If.</li>
-        <li><em>After</em> the outer End Repeat: <strong>Delete Photos</strong>: <code>To delete</code>. iOS shows the screenshots and asks you to confirm; they go to Recently Deleted for 30 days.</li>
+        <li><strong>Get Dictionary Value</strong>: <code>deleteText</code> from Contents of URL. <strong>If</strong> it <em>has any value</em> (it's missing only if something went wrong):
+          <ul>
+            <li><strong>If</strong> Dictionary Value <em>is</em> <code>yes</code> → <strong>Add to Variable</strong>: Repeat Item, variable <code>To delete</code>. <strong>End If</strong>.</li>
+            <li><strong>Get Details of Photos</strong>: <em>Date Taken</em> of Repeat Item → <strong>Set Variable</strong> <code>Last date</code>. (This is the bookmark: it only moves forward when a screenshot was read.)</li>
+          </ul>
+          <strong>End If</strong>.</li>
+        <li><em>After</em> the outer End Repeat: <strong>Delete Photos</strong>: <code>To delete</code>. iOS asks you to confirm once for the whole batch; they go to Recently Deleted for 30 days.</li>
+        <li><strong>If</strong> <code>Last date</code> <em>has any value</em> → <strong>Save File</strong>: Last date, to the Shortcuts folder as <code>unsnap-place.txt</code>, with <em>Overwrite If File Exists</em> on. <strong>End If</strong>.</li>
+        <li><strong>Count</strong>: Photos → <strong>Show Notification</strong>: "Unsnap read [Count] screenshots. Tap again to continue."</li>
       </ol>
-      <p class="fine">Want a heads-up? Add <strong>Show Notification</strong> after step 5 with Dictionary Value <code>summary</code> (like "Added 4 to 📚 Books").</p>
+
+      <h2>Running it</h2>
+      <ul class="fine" style="font-size:1rem;line-height:1.7">
+        <li><strong>Start:</strong> tap the Unsnap icon. 300 screenshots take about 10 to 20 minutes. Keep Shortcuts open and your phone plugged in; if the screen locks, iOS may pause it (set Auto-Lock to Never while it runs).</li>
+        <li><strong>Stop:</strong> tap the <strong>■</strong> stop button on the running banner. Notes already added stay; nothing is deleted and the bookmark doesn't move, so the next run picks those screenshots up again and skips the repeats.</li>
+        <li><strong>Backlog:</strong> keep tapping until the notification says it read 0. A 9,000-screenshot camera roll is about 30 runs.</li>
+        <li><strong>Start over:</strong> delete <code>unsnap-place.txt</code> from the Shortcuts folder in Files.</li>
+        <li><strong>Limits:</strong> the public site allows about 150 an hour. For a big backlog, use your own copy of Unsnap with an <code>OWNER_KEY</code> (any long random text) set on Vercel and in step 1; that raises it to 5,000 a day.</li>
+      </ul>
 
       <h2>Put it on your home screen</h2>
       <ul class="fine" style="font-size:1rem;line-height:1.7">
         <li>In the Shortcut, tap its name at the top → <strong>Add to Home Screen</strong>. Pick an icon, and Unsnap is one tap away.</li>
         <li>Or say "Hey Siri, Unsnap".</li>
-        <li>Make it automatic: Shortcuts → <strong>Automation</strong> → <strong>Time of Day</strong>, Sundays at 7pm → run Unsnap. (It reads the last 7 days, so weekly catches everything; deleting still asks you first.)</li>
+        <li>Make it automatic: Shortcuts → <strong>Automation</strong> → <strong>Time of Day</strong>, Sundays at 7pm → run Unsnap. It continues from its bookmark, so it only reads screenshots taken since the last run. Deleting still asks you first.</li>
       </ul>
 
       <h2>What it's smart about</h2>
       <ul class="fine" style="font-size:1rem;line-height:1.7">
         <li><strong>Lists become separate notes.</strong> A comment thread recommending eight books adds eight book lines; a carousel of five courses adds five.</li>
-        <li><strong>Lists named for what they're about.</strong> Books go to 📚 Books, Wattpad stories to 📖 Wattpad, courses to 🎓 Courses. Everything else gets a topic list, like 🧠 DSA patterns, 💼 Job search or 🤖 AI tools, and new screenshots reuse the lists you already have.</li>
+        <li><strong>Lists named for what they're about.</strong> Books go to 📚 Books, courses to 🎓 Courses, shows to 🎬 To watch. Everything else gets a topic list, like 🧠 DSA patterns, 💼 Job search or 🤖 AI tools, and new screenshots reuse the lists you already have.</li>
         <li><strong>No repeats.</strong> It reads your Unsnap notes before adding anything, so "Atomic Habits" saved last week, or screenshotted twice, is added once.</li>
-        <li><strong>Private stuff stays out.</strong> Codes, passwords and private messages are never written into the note, and those screenshots go on the delete list.</li>
+        <li><strong>Private stuff is kept, not copied.</strong> Cards, IDs and private messages are never written into your notes, and those screenshots are never deleted. Used one-time codes are the only private screenshots it deletes.</li>
         <li><strong>Pictures that matter are kept.</strong> Screenshots with no text, or ones where the picture itself is the point, aren't deleted.</li>
       </ul>
 
