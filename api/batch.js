@@ -13,6 +13,7 @@ import { clientIp, readBody, send } from "../lib/http.js";
  *          so a screenshot with no text still counts and the order stays right)
  *   notes: the bodies of the notes in your Unsnap folder, joined with "~~~~~",
  *          in the same order as the Shortcut's "Find Notes" result
+ *   names: the names of those notes, joined with "~~~~~" in the same order
  *   key:   your OWNER_KEY, for the big daily limit
  *
  * Get back:
@@ -72,7 +73,11 @@ export default async function handler(req, res) {
 
     // Your notes, in Find Notes order. A note's name is its first line.
     const bodies = String(body.notes ?? "").split("~~~~~").map((b) => b.trim());
-    const noteNames = bodies.map((b) => b.split("\n").map((l) => l.trim()).find(Boolean) ?? "");
+    // "names": the notes' names, joined the same way and in the same order. Shortcuts
+    // leaves a note's title out of its Body, so the names come separately; a body's
+    // first line is only the fallback.
+    const names = String(body.names ?? "").split("~~~~~").map((n) => n.trim());
+    const noteNames = bodies.map((b, i) => names[i] || (b.split("\n").map((l) => l.trim()).find(Boolean) ?? ""));
     const allNotes = bodies.join("\n").slice(0, 200_000);
     const lists = [...new Set([...noteNames.filter((n) => /\p{L}/u.test(n)), ...listsFromNote(allNotes)])];
     const known = titlesFromNote(allNotes).filter((t) => !lists.some((l) => l.endsWith(t)));
