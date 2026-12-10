@@ -41,11 +41,24 @@ export default async function handler(req, res) {
     if (!texts.length) return send(res, 400, { error: "Send “texts”: each screenshot's text, with a line “~~~” above each one." });
     if (texts.length > MAX) return send(res, 400, { error: `That's ${texts.length} screenshots. Send up to ${MAX} per run.` });
 
-    const owner = Boolean(process.env.OWNER_KEY) && String(body.key ?? "") === process.env.OWNER_KEY;
+    // Forgiving about what iPhones do to typed text: spaces, a trailing return, a
+    // capitalized first letter, a dash turned into a long dash.
+    const tidy = (k) => String(k ?? "").normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, "").toLowerCase();
+    const serverKey = tidy(process.env.OWNER_KEY);
+    const sentKey = tidy(body.key);
+    const owner = Boolean(serverKey) && sentKey === serverKey;
     if (owner) {
       if (!(await allowToday("owner-runs", Math.ceil(Number(process.env.OWNER_PER_DAY || 5000) / 20)))) return send(res, 429, { error: "You've reached today's limit. Run it again tomorrow to continue." });
     } else {
-      if (texts.length > 30) return send(res, 400, { error: "Without your key, runs are limited to 30 screenshots." });
+      if (texts.length > 30) {
+        // Say why, without ever showing the key itself.
+        const why = !serverKey
+          ? "OWNER_KEY isn't set on the server (add it in Vercel, then redeploy)"
+          : !sentKey
+            ? "the Shortcut sent no key"
+            : `the key didn't match (the Shortcut sent ${sentKey.length} characters; the server's key has ${serverKey.length})`;
+        return send(res, 400, { error: `Without your key, runs are limited to 30 screenshots: ${why}.` });
+      }
       if (!(await allowHourly("batch", clientIp(req), 10))) return send(res, 429, { error: "Too many runs this hour. Try again in a while." });
       if (!(await allowToday("shots", Math.ceil(Number(process.env.SCREENSHOTS_PER_DAY || 1500) / 6)))) return send(res, 429, { error: "Today's free reading is used up. Try again tomorrow." });
     }
