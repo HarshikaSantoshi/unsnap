@@ -8,9 +8,8 @@ Drop in the screenshots you saved to remember things. Every book recommended in 
 
 Think of it as [Tab Bankruptcy](https://github.com/HarshikaSantoshi/tab-bankruptcy) for your camera roll.
 
-**Try it:** <your-vercel-url>
+**Try it:** https://unsnap.vercel.app
 
-DELETE THIS LINE AND ADD A SCREENSHOT
 
 ## Why
 
