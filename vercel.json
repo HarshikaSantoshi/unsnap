@@ -1,4 +1,8 @@
 {
   "outputDirectory": "public",
-  "functions": { "api/*.js": { "maxDuration": 60 } }
+  "functions": {
+    "api/read.js": { "maxDuration": 60 },
+    "api/shortcut.js": { "maxDuration": 60 },
+    "api/batch.js": { "maxDuration": 300 }
+  }
 }

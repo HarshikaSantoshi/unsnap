@@ -46,10 +46,17 @@ export default async function handler(req, res) {
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name).push(`• ${it.title}${it.note ? `: ${it.note}` : ""}${it.url && !it.note.includes(it.url) ? ` ${it.url}` : ""}`);
     }
-    const notes = [...groups].map(([name, lines]) => ({ name, lines: lines.join("\n") }));
+    // "match" is the list name without emoji ("Places"): the Shortcut's Find Notes
+    // searches with it, because Notes search doesn't match emoji reliably.
+    const notes = [...groups].map(([name, lines]) => ({ name, match: name.replace(/[^\p{L}\p{N} '&-]/gu, "").replace(/\s+/g, " ").trim() || name, lines: lines.join("\n") }));
     const summary = notes.length ? `Added ${notes.map((n) => `${n.lines.split("\n").length} to ${n.name}`).join(", ")}` : x.repeats ? "Nothing new: already in your notes" : "Nothing new";
     // private screenshots are kept; used one-time codes are deleted
-    const del = x.sensitive ? x.throwaway : x.delete || x.nothing;
+    // With text only, the AI can't see the picture (a family photo, a cake that says
+    // "Happy Birthday", a FaceTime call), so it only deletes a screenshot once what it
+    // was for is safely in your notes (new or already there), or it's a used one-time code.
+    const saved = items.length > 0 || x.repeats > 0;
+    const textOnly = typeof body.text === "string";
+    const del = x.sensitive ? x.throwaway : textOnly ? saved && x.delete !== false : x.delete || x.nothing;
     // "deleteText" is "yes" or "no", which is easier to check in a Shortcut than a true/false value.
     return send(res, 200, { notes, count: items.length, repeats: x.repeats, summary, delete: del, deleteText: del ? "yes" : "no", sensitive: x.sensitive });
   } catch (e) {
