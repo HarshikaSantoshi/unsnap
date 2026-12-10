@@ -20,18 +20,25 @@ import { clientIp, readBody, send } from "../lib/http.js";
  *           note's position in your Find Notes result (1, 2, 3…), so the Shortcut can
  *           append to it without searching Notes (search misses brand-new notes).
  *   delete: [1, 4, 5]  positions of the screenshots that are safe to delete
+ *   doneThrough: how many screenshots (from the start) were handled. Usually all of
+ *           them; if time ran out, the rest are left for the next run, so the
+ *           Shortcut bookmarks screenshot number doneThrough, not the last one.
  *   count, summary, ok: "yes"
  */
 
 // Fewer calls than one per screenshot, so it can use the stronger model, which
 // catches every item in long lists (the lite model sometimes skipped some).
-const PER_CALL = 15; // screenshots per AI call
-const AT_ONCE = 3; // AI calls running together, to stay under the free per-minute limit
+const PER_CALL = 8; // screenshots per AI call
+const AT_ONCE = 5; // AI calls running together
+// The Shortcut gives up on a request after about a minute, so a run answers within
+// this many seconds, with whatever it finished. The rest is read on the next run.
+const BUDGET = Number(process.env.BATCH_SECONDS || 48) * 1000;
 const MAX = 150; // screenshots per request
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST." });
   try {
+    const started = Date.now();
     const body = await readBody(req, 4_200_000);
     const texts = String(body.texts ?? "")
       .replace(/\r/g, "")
@@ -74,14 +81,32 @@ export default async function handler(req, res) {
     const shots = texts.map((text, i) => ({ id: String(i + 1), text })).filter((x) => x.text.replace(/\s/g, "").length >= 3);
     const chunks = [];
     for (let i = 0; i < shots.length; i += PER_CALL) chunks.push(shots.slice(i, i + PER_CALL));
-    // All at once; if any part fails, the whole run fails, so nothing is half-written
-    // and the Shortcut doesn't move its bookmark. Running it again picks up the same ones.
+    // A few calls at a time, starting new ones only while there's time to finish them.
+    // Everything is answered in order: if part 4 didn't finish, parts 4+ are left for
+    // the next run ("doneThrough" tells the Shortcut where to put its bookmark), so
+    // nothing is skipped or half-written.
     const model = process.env.GEMINI_BATCH_MODEL || process.env.GEMINI_MODEL || "gemini-3.5-flash";
-    const out = [];
-    for (let i = 0; i < chunks.length; i += AT_ONCE) {
-      out.push(...(await Promise.all(chunks.slice(i, i + AT_ONCE).map((c) => readScreenshots(c, known, lists, { model, timeout: 40000 })))));
-    }
-    const results = out.flat();
+    const deadline = started + BUDGET;
+    const done = new Array(chunks.length).fill(null);
+    let next = 0;
+    let firstError = null;
+    const worker = async () => {
+      while (next < chunks.length && deadline - Date.now() > 15000) {
+        const i = next++;
+        try {
+          done[i] = await readScreenshots(chunks[i], known, lists, { model, timeout: 40000, deadline });
+        } catch (e) {
+          firstError ??= e;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: AT_ONCE }, worker));
+    let finished = 0;
+    while (finished < chunks.length && done[finished]) finished++;
+    if (chunks.length && !finished) throw firstError ?? Object.assign(new Error("Google's AI was too slow this time. Run it again; nothing was changed."), { status: 504 });
+    // Screenshots up to (not including) the first unfinished part are handled.
+    const doneThrough = finished === chunks.length ? texts.length : Number(chunks[finished][0].id) - 1;
+    const results = done.slice(0, finished).flat();
 
     // Parallel calls can't see each other: drop repeats across them, and give the
     // same list one spelling (your existing note's name wins).
@@ -118,8 +143,9 @@ export default async function handler(req, res) {
       return { name, isNew: at ? "no" : "yes", at, lines: lines.join("\n") };
     });
     const total = notes.reduce((n, x) => n + x.lines.split("\n").length, 0);
-    const summary = `${texts.length} checked · ${total ? `${total} added to ${notes.length} list${notes.length === 1 ? "" : "s"}` : "nothing new"} · ${del.length} to delete`;
-    return send(res, 200, { ok: "yes", count: texts.length, notes, delete: del, deleteCount: del.length, summary });
+    const rest = texts.length - doneThrough;
+    const summary = `${doneThrough} checked${rest ? ` (${rest} left for next run)` : ""} · ${total ? `${total} added to ${notes.length} list${notes.length === 1 ? "" : "s"}` : "nothing new"} · ${del.length} to delete`;
+    return send(res, 200, { ok: "yes", count: texts.length, doneThrough, notes, delete: del, deleteCount: del.length, summary });
   } catch (e) {
     return send(res, e.status ?? 500, { error: e.status ? e.message : "Couldn't read that run. Run it again; nothing was changed." });
   }
